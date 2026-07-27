@@ -1,0 +1,32 @@
+# CLIP RN50 hybrid stage-1 only (no reranker) — KV260
+# Requires KriaEngine RN50 path (Phase 1 implementation)
+
+engine:
+  type: kria
+  clip_backend: rn50
+  model_name: RN50
+  pretrained: openai
+  embed_dim: 1024
+  image_size: 224
+  xmodel_path: quantized/rn50/compiled/clip_rn50.xmodel
+  # Fallback:
+  # xmodel_path: quantized/rn50/CLIPVisualDPUWrapper_int.xmodel
+  attnpool_path: quantized/rn50/clip_rn50_attnpool.pt
+  # clip_text_awq_path: exported_models/clip_rn50_text_awq_int4/
+  macro_pool: false
+
+qdrant:
+  host: localhost
+  port: 6333
+  collection: nlvs_segments_kria_rn50
+  vector_dim: 1024
+
+search:
+  top_k: 50
+  final_k: 5
+  use_itm_reranker: false
+  use_filip_reranker: false
+
+indexer:
+  segment_seconds: 10.0
+  frames_per_segment: 16

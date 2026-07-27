@@ -1,0 +1,33 @@
+# Hướng 2 baseline — BLIP-1 ITC + ITM on KV260
+# Copy to NLVS repo: config/kria_blip1.yaml
+
+engine:
+  type: kria
+  embed_dim: 256
+  image_size: 384
+  model_name: Salesforce/blip-itm-base-coco
+  xmodel_path: quantized/blip1/compiled/blip1_vision.xmodel
+  # Fallback if compiled missing:
+  # xmodel_path: quantized/blip1/BlipVisionModel_int.xmodel
+  vision_proj_path: quantized/blip1/blip1_vision_proj.pt
+  text_proj_path: exported_models/blip1_text_proj.pt
+  awq_bert_path: exported_models/blip1_bert_awq_int4/
+  macro_pool: false
+
+qdrant:
+  host: localhost
+  port: 6333
+  collection: nlvs_segments_kria_blip1
+  vector_dim: 256
+
+search:
+  top_k: 50
+  final_k: 5
+  use_itm_reranker: true
+  use_filip_reranker: false
+  itm_alpha: 0.6
+  rerank_frames: 5
+
+indexer:
+  segment_seconds: 10.0
+  frames_per_segment: 16

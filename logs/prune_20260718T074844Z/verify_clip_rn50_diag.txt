@@ -1,0 +1,38 @@
+total 24M
+drwxr-xr-x  2 tienc tienc 4.0K Jul 11 15:35 .
+drwxr-xr-x 10 tienc tienc 4.0K Jul 11 15:35 ..
+-rw-r--r--  1 tienc tienc  24M Jul 11 15:35 clip_trunk.xmodel
+-rw-r--r--  1 tienc tienc   33 Jul 11 15:35 md5sum.txt
+-rw-r--r--  1 tienc tienc  253 Jul 11 15:35 meta.json
+total 461M
+drwxr-xr-x 3 tienc tienc 4.0K Jul 11 10:52 .
+drwxr-xr-x 5 tienc tienc 4.0K Jul  9 11:30 ..
+-rw-r--r-- 1 tienc tienc  38K Jul 11 15:34 CLIPVisionTrunkWrapper.py
+drwxr-xr-x 2 tienc tienc 4.0K Jul 11 15:34 __pycache__
+-rw-r--r-- 1 tienc tienc 242K Jul 11 10:50 bias_corr.pth
+-rw-r--r-- 1 tienc tienc 192M Jul 10 03:04 float_trunk_features.pt
+-rw-r--r-- 1 tienc tienc  90M Jul 11 10:49 param.pth
+-rw-r--r-- 1 tienc tienc  90M Jul 11 01:44 param.pth.bak_0.883
+-rw-r--r-- 1 tienc tienc  90M Jul 11 10:52 param.pth.bak_0.9015
+-rw-r--r-- 1 tienc tienc  18K Jul 11 10:50 quant_info.json
+{
+  "ptq_test": {
+    "mean_cosine": 0.795676010131836,
+    "min_cosine": 0.5512080192565918,
+    "subset_len": 500,
+    "hw_target": "DPUCZDX8G_ISA1_B4096"
+  },
+  "updated_at": "20260711_093522",
+  "qat_distill": {
+    "mean_cosine": 0.27961687952280045,
+    "min_cosine": 0.1731204241514206,
+    "epochs": 3,
+    "lr": 1e-05
+  },
+  "adaquant_test": {
+    "mean_cosine": 0.9002972458600997,
+    "min_cosine": 0.7802606821060181,
+    "subset_len": 500,
+    "hw_target": "DPUCZDX8G_ISA1_B4096"
+  }
+}

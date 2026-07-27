@@ -1,0 +1,21 @@
+{
+  "vision_test": {
+    "mean_cls_cosine": 0.0785861362023333,
+    "min_cls_cosine": -0.07871811657026519,
+    "mean_patch_cosine": 0.30826598245427406,
+    "min_patch_cosine": -0.8036877353818094,
+    "mean_itc_cosine": 0.0716164053267754,
+    "min_itc_cosine": -0.17751446626859435,
+    "n_eval": 500
+  },
+  "updated_at": "20260721_182151",
+  "adaquant_test": {
+    "mean_cls_cosine": 0.06418554770110133,
+    "min_cls_cosine": 0.06418554770110133,
+    "mean_patch_cosine": 0.2871356566862634,
+    "min_patch_cosine": -0.7092128471244199,
+    "mean_itc_cosine": 0.10267361391693083,
+    "min_itc_cosine": 0.10267361391693083,
+    "n_eval": 1
+  }
+}

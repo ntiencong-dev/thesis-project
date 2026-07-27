@@ -1,0 +1,71 @@
+# Solution B′ (Route A) — CLIP RN50 stage-1 + BLIP-1 ITM stage-2
+# RAM-safe: exclusive DPU, lazy BLIP-1, clip text-only on ARM.
+
+backend: kria
+
+engine:
+  type: kria
+  visual_mode: rn50_hybrid
+  clip_backend: rn50
+  model_name: RN50
+  pretrained: openai
+  text_model_name: RN50
+  text_pretrained: openai
+  embed_dim: 1024
+  image_size: 224
+  xmodel_path: quantized/rn50/compiled/clip_rn50.xmodel
+  attnpool_path: quantized/rn50/clip_rn50_attnpool.pt
+  blip1_xmodel_path: quantized/blip1/compiled/blip1_vision.xmodel
+  vision_proj_path: quantized/blip1/blip1_vision_proj.pt
+  awq_bert_path: exported_models/blip1_bert_awq_int4/
+  macro_pool: false
+  lazy_blip1: true
+  dpu_exclusive: true
+  clip_text_only: true
+  batch_size: 4
+  frames_per_window: 8
+  device_id: 0
+  clip_text_awq_path: exported_models/clip_rn50_text_awq_int4/
+
+# Legacy top-level blocks (also normalised by config_loader.py)
+qdrant:
+  host: localhost
+  port: 6333
+  path: ./local_qdrant_db
+  collection: nlvs_segments_kria_rn50
+  vector_dim: 1024
+
+index:
+  embed_dim: 1024
+  backend: qdrant
+  qdrant_path: ./local_qdrant_db
+  qdrant_collection: nlvs_segments_kria_rn50
+
+pipeline:
+  video_backend: opencv
+  window_sec: 10.0
+  overlap_ratio: 0.30
+
+indexer:
+  segment_seconds: 10.0
+  frames_per_segment: 8
+
+search:
+  retrieval_top_k: 25
+  top_k: 5
+  final_k: 5
+  score_threshold: 0.10
+  nms_iou_threshold: 0.30
+  # Stage-2 reranker: itm | filip | none  (chỉ đổi dòng này để switch)
+  stage2_reranker: itm
+  stage2_alpha: 0.6
+  rerank_frames: 3
+  adaptive_threshold: true
+  translate_vi: false
+  # full | mini (3-4 templates) | residual (1 forward) | off
+  template_strategy: mini
+  template_residuals_path: exported_models/clip_rn50_template_residuals.npz
+
+api:
+  host: 0.0.0.0
+  port: 8000

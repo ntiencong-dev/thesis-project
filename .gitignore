@@ -1,0 +1,87 @@
+# Python
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# External quant pipeline (symlink → clip_rn50_diag, ~36 GB)
+host-quantize/
+
+# Model weights & compiled binaries (deploy via kv260/rsync_to_board.sh)
+*.xmodel
+*.pt
+*.pth
+*.onnx
+*.safetensors
+*.bin
+*.npy
+*.npz
+
+# Quant metadata & deploy scripts — keep in git
+!quantized/**/quant_info.json
+!quantized/**/pipeline_metrics.json
+!quantized/**/meta.json
+!quantized/**/md5sum.txt
+!quantized/**/*.py
+
+# HuggingFace / timm cache & CLIP text weights
+model_cache/
+
+# Deprecated PTQ artifacts (use AdaQuant clip_rn50.xmodel)
+quantized/**/CLIPVisualDPUWrapper*
+quantized/**/deploy_check_data*/
+quantized/**/checkpoints/
+
+# Runtime DB / video segments / index
+qdrant_storage/
+segments/
+local_qdrant_db/
+*.faiss
+*.index
+
+# Sample & benchmark media (regenerate locally)
+data/**
+!data/.gitkeep
+
+# Benchmark & pipeline outputs
+results/**
+!results/.gitkeep
+benchmark_results*.json
+pipeline_status.json
+
+# Logs — keep session markdown, ignore dumps
+logs/latest
+logs/**/after_du.txt
+logs/**/*.log
+logs/attnpool_*
+
+# Vendored board deps (not used at runtime)
+kv260/.pydeps/
+
+# IDE / OS
+.idea/
+.vscode/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+
+# Secrets & local board config
+*.env
+.env.*
+board.env
+kv260/board.env
+
+# Accidental / temp files
+.confirm
+=*

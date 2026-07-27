@@ -1,0 +1,33 @@
+# PC — BLIP-1 ITM stage-2 (compare vs FILIP on same query set)
+backend: pc
+
+engine:
+  type: blip1
+  model_name: Salesforce/blip-itm-base-coco
+  device: cuda
+  batch_size: 8
+  frames_per_window: 5
+
+pipeline:
+  video_backend: opencv
+  window_sec: 10.0
+  overlap_ratio: 0.30
+
+index:
+  embed_dim: 256
+  backend: qdrant
+  qdrant_path: ./local_qdrant_db
+  qdrant_collection: nlvs_segments_itm_eval
+
+search:
+  top_k: 5
+  retrieval_top_k: 25
+  score_threshold: 0.10
+  nms_iou_threshold: 0.30
+  stage2_reranker: itm
+  stage2_alpha: 0.6
+  rerank_frames: 3
+
+api:
+  host: 0.0.0.0
+  port: 8000

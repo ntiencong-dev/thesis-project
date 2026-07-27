@@ -1,0 +1,5 @@
+# Memory profile 20260718T083621Z
+peak_process_rss_mb: 29.5
+
+start                     RSS=   28.7 MB  sys=5591/9944 MB (56.2%)
+engine_init_failed        RSS=   29.5 MB  sys=5592/9944 MB (56.2%)

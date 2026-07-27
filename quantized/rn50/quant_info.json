@@ -1,0 +1,6 @@
+{
+  "mean_cosine_sim": 0.9330451488494873,
+  "min_cosine_sim": 0.8870120048522949,
+  "threshold": 0.9,
+  "passed": true
+}

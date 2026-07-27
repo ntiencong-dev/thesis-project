@@ -1,0 +1,29 @@
+---
+description: Bắt buộc NLVS session bootstrap và đọc AGENT_CONTEXT trước khi implement
+alwaysApply: true
+---
+
+# NLVS — Agent bootstrap bắt buộc
+
+Khi làm việc trong `thesis-project` hoặc task liên quan KV260/NLVS/quantization:
+
+1. **Đọc ngay** `AGENT_CONTEXT.md` — không đoán trạng thái pipeline/board từ memory.
+2. **Áp dụng skill** `.cursor/skills/nlvs-session-bootstrap/SKILL.md` trước khi sửa code hoặc chạy pipeline.
+3. **Verify bằng file/shell** — checkpoints, xmodel, `pipeline_status.json`, log mới nhất.
+4. **Sau milestone** (quantize, deploy, benchmark): skill `nlvs-agent-context` — cập nhật `AGENT_CONTEXT.md` + `logs/sessions/`.
+5. **Chọn skill theo task:**
+   - Quantize/xmodel → `nlvs-vitis-quantize`
+   - Board/rsync/smoke → `nlvs-kv260-deploy`
+   - AWQ text → `nlvs-awq-arm`
+   - Benchmark JSON → `nlvs-benchmark-report`
+   - Thiết kế/giải thích → `nlvs-architecture`
+   - Stage-2 rerank / FILIP chậm → `nlvs-stage2-rerank`
+   - **FILIP vs ITM benchmark** → `nlvs-filip-benchmark`
+   - **FILIP stage-2 deploy** → `nlvs-filip-benchmark` + `nlvs-stage2-rerank`
+   - **BLIP-1 ITM research trên KV260** → `nlvs-blip-itm`
+   - **VCU decode (P1) / HLS preprocess (P2)** → `nlvs-vcu-hls`
+   - **Hoàn thiện Route A** → `nlvs-route-a`
+   - **E2E workflow (research → production)** → `nlvs-e2e-workflow`
+   - **Bottleneck / profiling** → `nlvs-profiling`
+
+Không commit trừ khi user yêu cầu. Không dùng artifact PTQ cũ (`CLIPVisualDPUWrapper`).

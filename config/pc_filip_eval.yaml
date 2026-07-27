@@ -1,0 +1,36 @@
+# PC — CLIP ViT-B/16 stage-1 + FILIP stage-2 (research / ablation)
+backend: pc
+
+engine:
+  type: pc
+  model_name: ViT-B-16
+  pretrained: openai
+  device: cuda
+  batch_size: 16
+  frames_per_window: 5
+
+pipeline:
+  video_backend: opencv
+  window_sec: 10.0
+  overlap_ratio: 0.30
+
+index:
+  embed_dim: 512
+  backend: qdrant
+  qdrant_path: ./local_qdrant_db
+  qdrant_collection: nlvs_segments_filip_eval
+
+search:
+  top_k: 5
+  retrieval_top_k: 25
+  score_threshold: 0.10
+  nms_iou_threshold: 0.30
+  stage2_reranker: filip
+  stage2_alpha: 0.6
+  filip_n_frames: 1
+  filip_normalize: true
+  template_strategy: mini
+
+api:
+  host: 0.0.0.0
+  port: 8000

@@ -1,0 +1,34 @@
+# BOARD PROFILE (kv260/board.env):
+#   KV260_HOST=petalinux@192.168.1.42
+#   KV260_DIR=/home/petalinux/nlvs
+#   DPU arch: smartcam_arch.json (fingerprint 0x101000056010407)
+#
+# REQUIRED (after host pipeline):
+#   quantized/rn50/CLIPVisualDPUWrapper_int.xmodel
+#   quantized/rn50/clip_rn50_attnpool.pt
+#   quantized/rn50/compiled/clip_rn50.xmodel          (preferred on board)
+#   quantized/blip1/BlipVisionModel_int.xmodel
+#   quantized/blip1/compiled/blip1_vision.xmodel      (preferred)
+#   quantized/blip1/blip1_vision_proj.pt
+#   exported_models/blip1_bert_awq_int4/
+#
+# OPTIONAL:
+#   exported_models/clip_visual_fp32_ref_rn50.npy     (cosine validation)
+#   exported_models/blip1_text_proj.pt
+#
+# BOARD SCRIPTS:
+#   kv260/board/setup_env.sh
+#   kv260/board/smoke_test_dpu.py
+#   kv260/board/run_benchmark.sh
+#   kv260/board/run_all_benchmarks.sh
+#   kv260/scripts/benchmark_kria.py
+#
+# CONFIGS (merged into config/):
+#   config/kria_blip1.yaml
+#   config/kria_clip_rn50.yaml
+#   config/kria_clip_blip1.yaml
+#
+# NLVS APP (not in this kit — deploy separately):
+#   src/engines/kria_engine.py
+#   src/searcher.py
+#   api/main.py

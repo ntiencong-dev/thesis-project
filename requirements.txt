@@ -1,0 +1,46 @@
+# Core ML (Use the pre-installed system PyTorch on KV260!)
+# torch>=2.0.0
+# torchvision>=0.15.0
+
+numpy
+pyyaml
+
+# Vision-Language Model
+transformers>=4.35.0
+open-clip-torch>=2.20.0
+
+# Video Processing
+opencv-python-headless>=4.8.0
+av>=11.0.0
+
+# Vector Database
+qdrant-client>=1.7.0
+
+# Web UI
+streamlit>=1.28.0
+
+# REST API
+fastapi>=0.104.0
+uvicorn[standard]>=0.24.0
+pydantic>=2.0.0
+
+# Config
+pyyaml>=6.0.0
+
+# Utilities
+Pillow>=10.0.0
+tqdm>=4.65.0
+
+# Phase 1: VI→EN query translation
+deep_translator>=1.11.0
+
+# Phase 2: Scene-aware segmentation (optional — falls back to uniform sliding-window)
+# Install with: pip install scenedetect[opencv]
+# scenedetect[opencv]>=0.6.1
+
+# Optional: GStreamer Python bindings (install via system package manager)
+# sudo apt install python3-gi python3-gi-cairo gstreamer1.0-plugins-good \
+#                  gstreamer1.0-plugins-bad gstreamer1.0-libav
+
+# Optional: query translation (Vietnamese → English)
+# deep-translator>=1.11.0

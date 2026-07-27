@@ -1,0 +1,42 @@
+[
+  {
+    "id": "q01",
+    "text": "a person walking near the entrance",
+    "relevant_segment_ids": []
+  },
+  {
+    "id": "q02",
+    "text": "security camera footage of an empty corridor",
+    "relevant_segment_ids": []
+  },
+  {
+    "id": "q03",
+    "text": "a man carrying a bag",
+    "relevant_segment_ids": []
+  },
+  {
+    "id": "q04",
+    "text": "red car driving past the gate",
+    "relevant_segment_ids": []
+  },
+  {
+    "id": "q05",
+    "text": "person climbing over a fence",
+    "relevant_segment_ids": []
+  },
+  {
+    "id": "q06",
+    "text": "delivery truck parked in the loading zone",
+    "relevant_segment_ids": []
+  },
+  {
+    "id": "q07",
+    "text": "two people talking near the door",
+    "relevant_segment_ids": []
+  },
+  {
+    "id": "q08",
+    "text": "motorcycle entering the parking lot",
+    "relevant_segment_ids": []
+  }
+]
