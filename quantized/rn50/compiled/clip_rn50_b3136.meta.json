@@ -1,0 +1,8 @@
+{
+    "lib": "libvart-dpu-runner.so",
+    "filename": "clip_trunk_b3136.xmodel",
+    "kernel": [
+        "subgraph_CLIPVisionTrunkWrapper__CLIPVisionTrunkWrapper_AvgPool2d_visual__AvgPool2d_avgpool__input_19_fix"
+    ],
+    "target": "DPUCZDX8G_ISA1_B3136"
+}

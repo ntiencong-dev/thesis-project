@@ -12,7 +12,8 @@ Project skills for Cursor Agent working on the KV260 thesis pipeline.
 | [nlvs-kv260-deploy](nlvs-kv260-deploy/SKILL.md) | On request | Board rsync, smoke test, benchmark |
 | [nlvs-awq-arm](nlvs-awq-arm/SKILL.md) | On request | CLIP/BLIP text AWQ, RAM |
 | [nlvs-architecture](nlvs-architecture/SKILL.md) | On request | Design, explain, choose strategy |
-| [nlvs-vcu-hls](nlvs-vcu-hls/SKILL.md) | On request | **P1 VCU decode + P2 preprocess** on KV260 |
+| [nlvs-vcu-hls](nlvs-vcu-hls/SKILL.md) | On request | **P1 VCU + P2 preprocess + P3 peak ingest** on KV260 |
+| [nlvs-vcu-allegro](nlvs-vcu-allegro/SKILL.md) | On request | **Allegro VCU runtime** — `/dev/allegroDecodeIP`, OMX fail, firmware tradeoff |
 | [nlvs-stage2-rerank](nlvs-stage2-rerank/SKILL.md) | On request | FILIP vs ITM tradeoffs, slow rerank, tuning |
 | [nlvs-filip-benchmark](nlvs-filip-benchmark/SKILL.md) | On request | **FILIP vs ITM ablation** — benchmark protocol, P@5, thesis table |
 | [nlvs-blip-itm](nlvs-blip-itm/SKILL.md) | On request | **BLIP-1 ITM research on KV260** — gates, score_itm, latency/RAM/quality |
@@ -47,7 +48,8 @@ Mở folder **`thesis-project`** làm root workspace (không mở `/home/tienc`)
 | Bottleneck / chậm | *"Dùng nlvs-profiling phân tích benchmark board"* |
 | FILIP vs ITM ablation | *"Dùng nlvs-filip-benchmark — benchmark stage-2 FILIP vs ITM"* |
 | BLIP ITM trên board | *"Dùng nlvs-blip-itm — nghiên cứu ITM trên KV260"* |
-| VCU decode / HLS preprocess | *"Dùng nlvs-vcu-hls — probe và E2E bench P1/P2"* |
+| VCU / HLS / P3 peak ingest | *"Dùng nlvs-vcu-hls — probe và run_e2e_p3_bench.sh (baseline vs p3)"* |
+| Allegro VCU / OMX fail | *"Dùng nlvs-vcu-allegro — probe_allegro_vcu.sh, giải thích fallback OpenCV"* |
 | AttnPool torch vs numpy | *"bash kv260/board/run_attnpool_ablation.sh"* |
 
 **Mẹo:** Nhắc tên skill (`nlvs-vitis-quantize`) nếu agent không tự load — hoặc `@` mention file skill trong chat.

@@ -7,6 +7,8 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any, Dict, Literal
 
+from .ingest_p3 import apply_ingest_mode
+
 Stage2Reranker = Literal["itm", "filip", "none"]
 
 
@@ -49,6 +51,11 @@ def normalize_config(cfg: dict) -> dict:
     expected by ``NLVideoSearcher`` (index / pipeline / engine / search).
     """
     out: Dict[str, Any] = deepcopy(cfg)
+
+    # P3 ingest presets (nlvs-vcu-hls): auto | p3 | opencv_hls | baseline | vcu_hls
+    if out.get("pipeline", {}).get("ingest_mode"):
+        out = apply_ingest_mode(out)
+
     eng = out.setdefault("engine", {})
 
     if out.get("backend") is None:

@@ -1,28 +1,28 @@
 #!/usr/bin/env python3
 """
-benchmark_e2e_vcu_hls.py — E2E A/B: baseline OpenCV+CPU vs VCU+HLS ingest.
+benchmark_e2e_vcu_hls.py — E2E A/B: baseline OpenCV+CPU vs VCU/HLS/P3 ingest.
 
 Profiles (in-memory config overrides on a base RN50 yaml):
-  baseline   — opencv + preprocess cpu
-  vcu_hls    — gstreamer_vcu + preprocess hls   (integrated P1+P2)
-  vcu_cpu    — gstreamer_vcu + preprocess cpu   (P1 only)
+  baseline   — opencv + preprocess cpu          (luồng cũ)
+  vcu_hls    — gstreamer_vcu sparse + hls       (P1+P2)
+  vcu_cpu    — gstreamer_vcu sparse + cpu       (P1 only)
   opencv_hls — opencv + preprocess hls          (P2 only)
+  p3         — gstreamer_vvas sparse + hls/NV12 (P3 peak, Route A–safe)
 
 Measures:
   - index wall time + segments
   - optional micro preprocess ms/batch
   - warm search latency
-  - embedding cosine (baseline vs vcu_hls) on shared mock frames
 
 Usage (board)::
 
   source kv260/board/setup_env.sh
   python3 scripts/benchmark_e2e_vcu_hls.py \\
     --video /path/to/video.mp4 \\
-    --profiles baseline vcu_hls \\
-    -o results/e2e_vcu_hls.json
+    --profiles baseline p3 \\
+    -o results/e2e_p3.json
 
-  bash kv260/board/run_e2e_vcu_hls_bench.sh /path/to/video.mp4
+  bash kv260/board/run_e2e_p3_bench.sh /path/to/video.mp4
 """
 
 from __future__ import annotations
@@ -44,7 +44,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from src.config_loader import normalize_config  # noqa: E402
-from src.gst_pipeline import probe_gstreamer_elements  # noqa: E402
+from src.gst_pipeline import probe_gstreamer_elements, probe_vcu_runtime  # noqa: E402
 from src.preprocess_accel import (  # noqa: E402
     probe_preprocess_accel,
     timed_preprocess,
@@ -66,13 +66,22 @@ PROFILE_OVERRIDES = {
         "search": {"stage2_reranker": "none"},
     },
     "vcu_hls": {
-        "pipeline": {"video_backend": "gstreamer_vcu", "gst_decoder": "auto"},
+        "pipeline": {
+            "video_backend": "gstreamer_vcu",
+            "gst_decoder": "auto",
+            "gst_sample_mode": "sparse",
+            "gst_pixel_format": "auto",
+        },
         "engine": {"preprocess_backend": "hls"},
         "index": {"qdrant_collection": "nlvs_bench_e2e_vcu_hls"},
         "search": {"stage2_reranker": "none"},
     },
     "vcu_cpu": {
-        "pipeline": {"video_backend": "gstreamer_vcu", "gst_decoder": "auto"},
+        "pipeline": {
+            "video_backend": "gstreamer_vcu",
+            "gst_decoder": "auto",
+            "gst_sample_mode": "sparse",
+        },
         "engine": {"preprocess_backend": "cpu"},
         "index": {"qdrant_collection": "nlvs_bench_e2e_vcu_cpu"},
         "search": {"stage2_reranker": "none"},
@@ -81,6 +90,17 @@ PROFILE_OVERRIDES = {
         "pipeline": {"video_backend": "opencv"},
         "engine": {"preprocess_backend": "hls"},
         "index": {"qdrant_collection": "nlvs_bench_e2e_opencv_hls"},
+        "search": {"stage2_reranker": "none"},
+    },
+    "p3": {
+        "pipeline": {
+            "video_backend": "gstreamer_vvas",
+            "gst_decoder": "auto",
+            "gst_sample_mode": "sparse",
+            "gst_pixel_format": "auto",
+        },
+        "engine": {"preprocess_backend": "hls"},
+        "index": {"qdrant_collection": "nlvs_bench_e2e_p3"},
         "search": {"stage2_reranker": "none"},
     },
 }
@@ -102,9 +122,14 @@ def _delete_collection(cfg: dict) -> None:
     path = cfg.get("index", {}).get("qdrant_path", "./local_qdrant_db")
     name = cfg["index"]["qdrant_collection"]
     client = QdrantClient(path=path)
-    names = {c.name for c in client.get_collections().collections}
-    if name in names:
-        client.delete_collection(name)
+    try:
+        names = {c.name for c in client.get_collections().collections}
+        if name in names:
+            client.delete_collection(name)
+    finally:
+        close_fn = getattr(client, "close", None)
+        if callable(close_fn):
+            close_fn()
 
 
 def _rss_mb() -> float | None:
@@ -144,17 +169,27 @@ def _run_profile(
     over = PROFILE_OVERRIDES[name]
     cfg = normalize_config(_deep_merge(base_cfg, over))
     coll = cfg["index"]["qdrant_collection"]
-    print(f"\n======== PROFILE {name} → {coll} ========")
+    print(f"\n======== PROFILE {name} → {coll} ========", flush=True)
     print(
         f"  video_backend={cfg['pipeline'].get('video_backend')}  "
-        f"preprocess={cfg['engine'].get('preprocess_backend')}"
+        f"preprocess={cfg['engine'].get('preprocess_backend')}  "
+        f"sample_mode={cfg['pipeline'].get('gst_sample_mode', 'n/a')}",
+        flush=True,
     )
+    if name == "p3":
+        print(
+            "  NOTE: P3 + OMX VCU index ~1–2 min (no output between segments is normal "
+            "without progress fix); wait for [Searcher] segment N lines.",
+            flush=True,
+        )
 
     row: dict[str, Any] = {
         "profile": name,
         "collection": coll,
         "video_backend": cfg["pipeline"].get("video_backend"),
         "preprocess_backend": cfg["engine"].get("preprocess_backend"),
+        "gst_sample_mode": cfg["pipeline"].get("gst_sample_mode"),
+        "gst_pixel_format": cfg["pipeline"].get("gst_pixel_format"),
     }
 
     if not skip_index:
@@ -177,10 +212,12 @@ def _run_profile(
                 f"({row['index']['seconds_per_segment']:.2f}s/seg)"
             )
         finally:
+            searcher.close()
             del searcher
             gc.collect()
     else:
         searcher = NLVideoSearcher(cfg)
+        searcher.close()
         del searcher
         gc.collect()
 
@@ -212,6 +249,7 @@ def _run_profile(
         }
         print(f"  search warm: {row['search']['ms_per_query_mean']:.0f} ms/query")
     finally:
+        searcher.close()
         del searcher
         gc.collect()
 
@@ -249,6 +287,7 @@ def main() -> int:
         "base_config": args.config,
         "video": args.video,
         "probe_gst": probe_gstreamer_elements(),
+        "probe_vcu_runtime": probe_vcu_runtime(),
         "probe_preprocess": probe_preprocess_accel(),
         "micro_preprocess": {
             "cpu": _micro_preprocess("cpu"),
@@ -256,10 +295,19 @@ def main() -> int:
         },
         "profiles": [],
         "note": (
-            "vcu_hls = P1 omxh264dec (if available) + P2 batched CLIP preprocess. "
-            "Falls back to OpenCV decode if GStreamer/VCU missing."
+            "baseline = OpenCV + CPU preprocess (legacy). "
+            "p3 = gstreamer_vvas sparse + hls/NV12 when Allegro VCU ready; "
+            "else OpenCV fallback (only hls preprocess gain). "
+            "Check probe_vcu_runtime.hw_ready before claiming VCU speedup."
         ),
     }
+
+    vcu = report["probe_vcu_runtime"]
+    print(
+        f"VCU runtime: hw_ready={vcu.get('hw_ready')}  "
+        f"effective_decode={vcu.get('effective_decode')}"
+    )
+    print(f"  → {vcu.get('interpretation')}")
 
     cpu_ms = report["micro_preprocess"]["cpu"]["ms_per_frame_mean"]
     hls_ms = report["micro_preprocess"]["hls"]["ms_per_frame_mean"]
@@ -295,6 +343,11 @@ def main() -> int:
     print(f"\nWrote {out}")
 
     print("\n===== SUMMARY =====")
+    vcu = report.get("probe_vcu_runtime", {})
+    print(
+        f"  VCU hw_ready={vcu.get('hw_ready')}  "
+        f"effective_decode={vcu.get('effective_decode')}"
+    )
     for p in report["profiles"]:
         idx = p.get("index", {})
         srch = p.get("search", {})
@@ -302,6 +355,11 @@ def main() -> int:
             f"  {p['profile']:12s}  index={idx.get('seconds', 'skip')}s  "
             f"search={srch.get('ms_per_query_mean', '?')}ms  "
             f"speedup={idx.get('speedup_vs_baseline', '-')}"
+        )
+    if not vcu.get("hw_ready"):
+        print(
+            "  NOTE: Allegro VCU not ready — do not attribute index speedup to VCU HW; "
+            "hls preprocess only. See skill nlvs-vcu-allegro."
         )
     return 0
 

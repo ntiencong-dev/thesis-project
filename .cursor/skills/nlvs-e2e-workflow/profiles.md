@@ -77,6 +77,41 @@ search:
 
 ---
 
+## p3_peak (VCU + HLS peak ingest)
+
+**Skill:** `nlvs-vcu-hls` (+ `nlvs-vcu-allegro` on SmartCam firmware)
+
+| Config | Firmware | xmodel | stage-2 | When |
+|--------|----------|--------|---------|------|
+| `config/kria_clip_rn50_p3.yaml` | B4096 | `clip_rn50.xmodel` | none | VCU absent → auto opencv_hls |
+| `config/kria_filip_rn50_p3_smartcam.yaml` | SmartCam | `clip_rn50_smartcam.xmodel` | **filip** | **E2E demo: P3 + FILIP** |
+| `config/kria_clip_rn50_p3_smartcam.yaml` | SmartCam | `clip_rn50_smartcam.xmodel` | none | P3 bench / stage-1 only |
+| `config/kria_clip_rn50_p3_hls.yaml` | either | smartcam or b4096 | none | HLS only |
+
+```yaml
+pipeline:
+  ingest_mode: auto   # auto | p3 | opencv_hls | baseline
+  video_backend: gstreamer_vvas
+  gst_sample_mode: sparse
+engine:
+  preprocess_backend: hls
+```
+
+**Index:**
+
+```bash
+source kv260/board/setup_env.sh
+CONFIG=config/kria_clip_rn50_p3.yaml python3 index_video.py --video ./data/video.mp4
+# or explicit:
+python3 index_video.py --config config/kria_clip_rn50.yaml --ingest auto --video ./data/video.mp4
+```
+
+**E2E A/B:** `bash kv260/board/run_e2e_p3_bench.sh VIDEO.mp4`
+
+**Probe VCU:** `bash kv260/board/probe_allegro_vcu.sh`
+
+---
+
 ## Switching profile without changing files
 
 Copy profile config or override at runtime:

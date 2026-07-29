@@ -8,6 +8,7 @@
 #   bash kv260/board/run_benchmark.sh hybrid
 #   bash kv260/board/run_benchmark.sh vision
 #   bash kv260/board/run_benchmark.sh attnpool_ablation [video.mp4]
+#   bash kv260/board/run_benchmark.sh p3 [video.mp4]
 
 set -euo pipefail
 
@@ -60,9 +61,13 @@ case "${PRESET}" in
     shift || true
     exec bash "${NLVS_ROOT}/kv260/board/run_attnpool_ablation.sh" "$@"
     ;;
+  p3|e2e_p3|peak)
+    shift || true
+    exec bash "${NLVS_ROOT}/kv260/board/run_e2e_p3_bench.sh" "$@"
+    ;;
   *)
     echo "Unknown preset: ${PRESET}"
-    echo "Use: baseline | rn50 | hybrid | route_a | filip | vision | attnpool_ablation"
+    echo "Use: baseline | rn50 | hybrid | route_a | filip | vision | attnpool_ablation | p3"
     exit 1
     ;;
 esac

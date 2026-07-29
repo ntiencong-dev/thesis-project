@@ -1,0 +1,62 @@
+# KV260 — Stage-1 RN50 P3 peak ingest on kv260-smartcam firmware (VCU + DPU B3136)
+#
+# Requires:
+#   sudo xmutil loadapp kv260-smartcam
+#   XLNX_VART_FIRMWARE → kv260-smartcam.xclbin (setup_env.sh picks active overlay)
+#   quantized/rn50/compiled/clip_rn50_smartcam.xmodel  (fingerprint from xdputil query)
+#
+# After P3 bench, restore Route A DPU:
+#   sudo bash kv260/board/restore_b4096_firmware.sh
+#
+# Board:
+#   bash kv260/board/probe_allegro_vcu.sh
+#   bash kv260/board/run_e2e_p3_bench.sh /path/to/video.mp4 config/kria_clip_rn50_p3_smartcam.yaml
+#
+# E2E UI + FILIP stage-2: config/kria_filip_rn50_p3_smartcam.yaml
+#   bash kv260/board/run_streamlit.sh p3_smartcam
+
+backend: kria
+
+engine:
+  type: kria
+  visual_mode: rn50_hybrid
+  xmodel_path: quantized/rn50/compiled/clip_rn50_smartcam.xmodel
+  attnpool_path: quantized/rn50/clip_rn50_attnpool.pt
+  text_model_name: RN50
+  text_pretrained: openai
+  embed_dim: 1024
+  image_size: 224
+  batch_size: 4
+  frames_per_window: 5
+  device_id: 0
+  clip_text_awq_path: exported_models/clip_rn50_text_awq_int4/
+  attnpool_backend: numpy
+  preprocess_backend: hls
+
+pipeline:
+  ingest_mode: auto
+  video_backend: gstreamer_vvas
+  gst_decoder: auto
+  gst_sample_mode: sparse
+  gst_pixel_format: auto
+  frame_size: 224
+  window_sec: 10.0
+  overlap_ratio: 0.30
+
+index:
+  embed_dim: 1024
+  backend: qdrant
+  qdrant_path: ./local_qdrant_db
+  qdrant_collection: nlvs_segments_kria_rn50_p3_smartcam
+
+search:
+  top_k: 5
+  score_threshold: 0.15
+  nms_iou_threshold: 0.30
+  stage2_reranker: none
+  template_strategy: mini
+  template_residuals_path: exported_models/clip_rn50_template_residuals.npz
+
+api:
+  host: 0.0.0.0
+  port: 8000

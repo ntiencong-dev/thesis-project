@@ -3,7 +3,7 @@
 > **Single source of truth for Cursor Agent.** Đọc file này TRƯỚC mỗi session.
 > **Agent skills:** `.cursor/skills/README.md` — bootstrap, route-a, profiling, quantize, deploy, AWQ, benchmark-report.  
 > **Cursor rule:** `.cursor/rules/nlvs-bootstrap.mdc` (`alwaysApply`) — bắt buộc đọc file này trước khi implement.
-> **Last updated:** 2026-07-21 (session: agent skills + pipeline status refresh)
+> **Last updated:** 2026-07-27 (session: P3 peak ingest + Allegro VCU probe — HW VCU unavailable on B4096)
 > **Repo path (WSL):** `/home/tienc/thesis-project`
 > **Original (archived):** `/home/tienc/Prototype` — không xóa; chỉ fork.
 > **Quant pipeline (external):** `/home/tienc/clip_rn50_diag` — RN50 trunk AdaQuant canonical.
@@ -238,6 +238,7 @@ python scripts/benchmark_kria.py --config config/kria_clip_blip1_safe.yaml
 | 2026-07-18 | Prune batch 1: xóa qdrant/segments/old RN50, sync AdaQuant xmodel | Log: `logs/prune_20260718T074844Z/` |
 | 2026-07-18 | Benchmark + memory_profile + RN50 text AWQ script | `logs/sessions/20260718T082000Z_benchmark_memory.md` |
 | 2026-07-21 | Agent skills suite `.cursor/skills/` | `nlvs-session-bootstrap`, vitis-quantize, kv260-deploy, awq-arm, agent-context |
+| 2026-07-27 | P3 peak ingest + Allegro VCU board probe | VCU HW missing on B4096; P3≈hls 1.16×; skill `nlvs-vcu-allegro` |
 
 ---
 
@@ -253,11 +254,11 @@ python scripts/benchmark_kria.py --config config/kria_clip_blip1_safe.yaml
 
 ## 12. Next agent task
 
-**Pipeline BLIP (2026-07-20):** adaquant + awq_bert ✅; `vision_deploy` ❌ `CALIB_RESULT_MISMATCH` — chưa có xmodel/compile.
+**VCU / P3 (2026-07-27):** Code P1–P3 + E2E bench ✅. On `kv260-benchmark-b4096`, Allegro `/dev/allegroDecodeIP` **missing** → OMX fail → OpenCV fallback. Measured index speedup **~1.16×** = batched `hls` preprocess only — **do not claim VCU HW**. Skill: `nlvs-vcu-allegro`.
 
-1. Re-run `vision_deploy` với `--no_hw_target` (cùng flags calib) → `BlipVisionModel_int.xmodel`
-2. `vai_c_xir` → `compiled_vision/blip1_vision.xmodel` → `sync_to_thesis.sh`
-3. Copy `blip1_bert_awq.pt` từ `clip_rn50_diag/blip1_itm/results/awq_bert/` → `exported_models/`
-4. Board: smoke_test + `benchmark_kria.py` (Route A)
-5. (WSL) `awq_quantize_clip_rn50_text.py` → bật `clip_text_awq_path`
-6. Sau mỗi milestone: skill `nlvs-agent-context` — cập nhật file này
+**Pipeline BLIP:** still need compiled `blip1_vision.xmodel` for Route A ITM.
+
+1. Keep production index on RN50 + `preprocess_backend: hls` (P2 gain real); optional `kria_clip_rn50_p3.yaml` (same decode until Allegro exists)
+2. BLIP: finish `vai_c_xir` → `quantized/blip1/compiled/blip1_vision.xmodel` → board smoke ITM
+3. (Optional thesis branch) co-designed overlay with DPU B4096 **and** VCU — only if thesis requires HW decode numbers
+4. Sau mỗi milestone: skill `nlvs-agent-context`

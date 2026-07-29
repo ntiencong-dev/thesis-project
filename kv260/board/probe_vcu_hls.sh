@@ -13,7 +13,7 @@ cd "${NLVS_ROOT}"
 source "${NLVS_ROOT}/kv260/board/setup_env.sh"
 
 echo "============================================================"
-echo "  NLVS P1/P2 probe — VCU + HLS/VVAS"
+echo "  NLVS P1/P2/P3 probe — VCU + HLS/VVAS (Route A–safe)"
 echo "============================================================"
 
 echo ""
@@ -44,17 +44,22 @@ fi
 echo ""
 echo "[4] Python GStreamer + NLVS probe"
 "${PYTHON}" - <<'PY'
-from src.gst_pipeline import probe_gstreamer_elements, gst_available
+from src.gst_pipeline import probe_gstreamer_elements, probe_vcu_runtime, gst_available
 from src.preprocess_accel import probe_preprocess_accel
 import json
 print("  gst_available:", gst_available())
 print(json.dumps(probe_gstreamer_elements(), indent=2))
+print("--- probe_vcu_runtime ---")
+print(json.dumps(probe_vcu_runtime(), indent=2))
 print(json.dumps(probe_preprocess_accel(), indent=2))
 PY
 
 echo ""
 echo "[5] Interpretation"
-echo "  P1 ready if omxh264dec (or omxh265dec) OK + gst Python OK"
-echo "  P2 SoftCam lib may exist but needs custom overlay for true HLS"
-echo "  If MISS omx: install gst-omx / use Petalinux VCU image; keep opencv for P0"
+echo "  P1 plugin OK if omxh264dec (or omxh265dec) OK + gst Python OK"
+echo "  P1 HW ready ONLY if probe_vcu_runtime.hw_ready=true (/dev/allegroDecodeIP)"
+echo "  P2 SoftCam lib may exist but needs custom overlay for true HLS IP"
+echo "  P3 peak = sparse VVAS/OMX + buffer map + NV12/hls on B4096 (no SmartCam load)"
+echo "  If allegro missing: P3 falls back to OpenCV — claim only hls preprocess gain"
+echo "  Deep probe: bash kv260/board/probe_allegro_vcu.sh"
 echo "============================================================"

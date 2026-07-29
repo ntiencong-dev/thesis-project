@@ -117,19 +117,40 @@ SmartCam integrates this via `vvas_xmultisrc` + `libvvas_xpp.so` (HLS hard kerne
 ```
 Priority P0 (now)     Route A: OpenCV decode + Python VART DPU + exclusive swap
 Priority P1 (VCU)     gstreamer_vcu / omxh264dec — skill **`nlvs-vcu-hls`**
-Priority P2 (HLS)     preprocess_accel cpu|vvas stub — skill **`nlvs-vcu-hls`**
-Priority P3           Full VVAS “decode→PP→DPU” zero-copy — new overlay + thesis scope control
+Priority P2 (HLS)     preprocess_accel hls (batched) — skill **`nlvs-vcu-hls`**
+Priority P3 (peak)    sparse VVAS/OMX + buffer map + NV12 preprocess on **same B4096 firmware**
+                      — NOT SmartCam overlay / vvas_xdpuinfer (would replace DPU bitstream)
 ```
 
 ### Decision rule
 
 | Finding | Action |
 |---------|--------|
-| Index bottleneck = decode | Enable VCU (`gstreamer_vvas` or `omxh264dec`) |
+| Index bottleneck = decode | Enable VCU (`gstreamer_vvas` / `gstreamer_vcu`) + **`gst_sample_mode: sparse`** |
 | Index bottleneck = AttnPool / DPU | Keep OpenCV; VCU optional |
-| Preprocess ms/frame ≫ DPU | Consider HLS PP IP |
+| Preprocess ms/frame ≫ DPU | Use `preprocess_backend: hls` (NV12 path when available) |
 | Need ITM + VCU same process | Verify **one** firmware: DPU B4096 + VCU present; CMA size; no overlay thrash |
 | 4 GB RAM | VCU + DPU + AWQ BERT + Qdrant — profile CMA + RSS; never `macro_pool` |
+
+### P3 production config
+
+```yaml
+pipeline:
+  video_backend: gstreamer_vvas
+  gst_sample_mode: sparse
+  gst_pixel_format: auto
+engine:
+  preprocess_backend: hls
+```
+
+File: `config/kria_clip_rn50_p3.yaml`. Bench vs luồng cũ: `bash kv260/board/run_e2e_p3_bench.sh VIDEO.mp4`.
+
+### Board evidence (KV260 starterkit 2022.2 + benchmark-b4096)
+
+- `omxh264dec` plugin **present**; `/dev/allegroDecodeIP` **absent**; no allegro/al5 modules loaded.
+- OMX: `Couldnt allocate dma allocator (/dev/allegroDecodeIP)` → P3 **OpenCV fallback**.
+- E2E 2026-07-27: baseline index 140.6s → p3 121.7s (**~1.16×** ≈ hls preprocess only).
+- Diagnose: skill **`nlvs-vcu-allegro`**, `bash kv260/board/probe_allegro_vcu.sh`.
 
 ---
 
@@ -171,7 +192,12 @@ pipeline:
 | Route A DPU/ITM split | `nlvs-architecture/SKILL.md` |
 | Latency of decode vs DPU | `nlvs-profiling` |
 | Board firmware / rsync | `nlvs-kv260-deploy` |
-| Code hook | `src/gst_pipeline.py` |
+| P1/P2/P3 execute | skill **`nlvs-vcu-hls`** |
+| Allegro runtime / OMX fail | skill **`nlvs-vcu-allegro`** |
+| Code | `src/gst_pipeline.py`, `src/preprocess_accel.py` |
+| Configs | `kria_clip_rn50_vcu_hls.yaml`, `kria_clip_rn50_p3.yaml` |
+| Bench | `run_e2e_p3_bench.sh` (baseline vs p3) |
+| Allegro probe | `probe_allegro_vcu.sh` |
 | Thesis narrative | `docs/archive/DE_CUONG_LVTHS.md` §VVAS |
 | VCU IP | PG252; AMD wiki “Video Codec Unit” |
 | SmartCam HLS PP | KV260 SmartCam hw/sw arch docs (kria-apps-docs) |

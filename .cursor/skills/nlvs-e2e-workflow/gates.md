@@ -38,6 +38,31 @@
 | I4 | Stage-2 benchmark | `phases.stage2_itm` in JSON | present |
 | I5 | E2E search + ITM | `search()` top-5 | reranked scores |
 
+## P3 peak ingest (p3_peak / p3_smartcam / p3_hls)
+
+| ID | Check | Command | Pass |
+|----|-------|---------|------|
+| P1 | Ingest module | `test -f src/ingest_p3.py` | exists |
+| P2 | GStreamer pipeline | `test -f src/gst_pipeline.py` | exists |
+| P3 | HLS preprocess | `test -f src/preprocess_accel.py` | exists |
+| P4 | DPU xmodel (profile) | B4096: `clip_rn50.xmodel`; SmartCam: `clip_rn50_smartcam.xmodel` | exists + fingerprint match |
+| P5 | VCU probe | `bash kv260/board/probe_allegro_vcu.sh` | `hw_ready` documented |
+| P6 | DPU fingerprint | `bash kv260/board/check_dpu_fingerprint.sh CONFIG` | OK on active firmware |
+| P7 | Ingest auto-resolve | index log `[Searcher] ingest=...` | matches probe (p3 or opencv_hls) |
+| P8 | P3 A/B bench | `run_e2e_p3_bench.sh` JSON | baseline + p3 profiles complete |
+| P9 | Index + search | `index_video.py` + `search()` | top-5, no Qdrant lock |
+
+**SmartCam firmware:** `sudo xmutil loadapp kv260-smartcam` before P5–P8. Restore B4096 after: `bash kv260/board/restore_b4096_firmware.sh`.
+
+**Fail → action (P3):**
+
+| Failure | Action | Skill |
+|---------|--------|-------|
+| `/dev/allegroDecodeIP` missing | SmartCam firmware or accept opencv_hls fallback | `nlvs-vcu-allegro` |
+| DPU fingerprint mismatch | compile `clip_rn50_smartcam.xmodel` | `nlvs-vcu-hls` |
+| OMX sparse hang | per-sample relaunch (in repo) | `nlvs-vcu-hls` |
+| Qdrant AlreadyLocked | kill stale PID, `searcher.close()` | `nlvs-kv260-deploy` |
+
 ## Fail → action map
 
 | Failure | Action | Skill |
@@ -54,7 +79,7 @@
 ```
 [ ] Profile selected and documented
 [ ] U1–U6 pass on board
-[ ] Profile-specific gates (F* or I* or N*) pass
+[ ] Profile-specific gates (F* or I* or N* or P*) pass
 [ ] E5 index run on demo corpus
 [ ] E6 search demo query returns sensible top-5
 [ ] AGENT_CONTEXT.md §6 updated

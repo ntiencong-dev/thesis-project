@@ -40,8 +40,10 @@ def _build_parser() -> argparse.ArgumentParser:
     grp.add_argument("--query", metavar="TEXT", help="Search query (no indexing)")
     p.add_argument("--top-k", type=int, default=None, help="Override search top_k")
     p.add_argument(
-        "--scene", action="store_true",
-        help="Use scene detection instead of sliding window",
+        "--ingest",
+        choices=("auto", "p3", "opencv_hls", "baseline", "vcu_hls"),
+        default=None,
+        help="Override pipeline.ingest_mode (P3 peak ingest — see nlvs-vcu-hls skill)",
     )
     return p
 
@@ -71,9 +73,11 @@ def main() -> None:
         print("ERROR: specify --video, --dir, or --query", file=sys.stderr)
         sys.exit(1)
 
+    from src.ingest_p3 import describe_ingest
     from src.searcher import NLVideoSearcher
 
-    searcher = NLVideoSearcher.from_config(args.config)
+    searcher = NLVideoSearcher.from_config(args.config, ingest_mode=args.ingest)
+    print(f"[index_video] {describe_ingest(searcher._config)}")
 
     if args.video:
         n = searcher.index_video(args.video, use_scene_detection=args.scene)

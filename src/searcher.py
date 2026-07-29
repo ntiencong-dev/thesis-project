@@ -180,6 +180,21 @@ class NLVideoSearcher:
         self._reranker = None
         self._init_reranker_from_config(self._config)
 
+    def close(self) -> None:
+        """Release Qdrant local lock (required before another process opens same path)."""
+        client = self._qdrant_client
+        self._qdrant_client = None
+        if client is not None:
+            close_fn = getattr(client, "close", None)
+            if callable(close_fn):
+                close_fn()
+
+    def __del__(self) -> None:
+        try:
+            self.close()
+        except Exception:
+            pass
+
     # ------------------------------------------------------------------
     # Qdrant backend helpers
     # ------------------------------------------------------------------
@@ -339,9 +354,14 @@ class NLVideoSearcher:
                 )
 
     @classmethod
-    def from_config(cls, path: str):
-        with open(path) as f:
-            return cls(normalize_config(yaml.safe_load(f)))
+    def from_config(cls, path: str, ingest_mode: str | None = None):
+        import yaml
+
+        with open(path, encoding="utf-8") as f:
+            cfg = yaml.safe_load(f)
+        if ingest_mode:
+            cfg.setdefault("pipeline", {})["ingest_mode"] = ingest_mode
+        return cls(cfg)
 
     @classmethod
     def from_params(cls, use_sliding_window=True, window_sec=10.0,
@@ -362,7 +382,10 @@ class NLVideoSearcher:
         })
 
     def index_video(self, video_path: str, use_scene_detection: bool = False) -> int:
+        from .ingest_p3 import describe_ingest
+
         print(f"[Searcher] Indexing: {video_path}")
+        print(f"[Searcher] {describe_ingest(self._config)}")
         cam_id = os.path.splitext(os.path.basename(video_path))[0]
         count  = 0
 
@@ -407,12 +430,25 @@ class NLVideoSearcher:
         else:
             # Use full config so P1 (gstreamer_vcu) + frame_size propagate
             pipe = VideoPipeline.create(video_path, self._config)
-            for t0, t1, frames in pipe.iter_segments():
+            backend = self._config.get("pipeline", {}).get("video_backend", "opencv")
+            if backend in ("gstreamer_vcu", "gstreamer_vvas"):
+                print(
+                    "[Searcher] VCU/GStreamer ingest — expect ~1–2 min for 2 min video "
+                    "(OMX sparse); progress per segment below.",
+                    flush=True,
+                )
+            for seg_idx, (t0, t1, frames) in enumerate(pipe.iter_segments(), start=1):
                 if not frames:
                     continue
+                print(
+                    f"[Searcher] segment {seg_idx}: {t0:.1f}s–{t1:.1f}s "
+                    f"({len(frames)} frames) → DPU encode…",
+                    flush=True,
+                )
                 emb = self._engine.encode_segment_frames(frames)
                 self._store_window(emb.reshape(1, -1), _make_meta(t0, t1))
                 count += 1
+                print(f"[Searcher] segment {seg_idx} stored (total={count})", flush=True)
 
         try:
             info = self._qdrant_client.get_collection(self._qdrant_collection)

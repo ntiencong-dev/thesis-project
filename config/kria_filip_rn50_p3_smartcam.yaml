@@ -1,0 +1,63 @@
+# KV260 — P3 peak ingest (SmartCam VCU + B3136 DPU) + FILIP stage-2 rerank
+#
+# Firmware: sudo xmutil loadapp kv260-smartcam
+# xmodel:   quantized/rn50/compiled/clip_rn50_smartcam.xmodel
+#
+# Streamlit E2E demo:
+#   bash kv260/board/run_streamlit.sh p3_smartcam
+#
+# Stage-1 only (no FILIP): config/kria_clip_rn50_p3_smartcam.yaml
+
+backend: kria
+
+engine:
+  type: kria
+  visual_mode: rn50_hybrid
+  clip_backend: rn50
+  model_name: RN50
+  pretrained: openai
+  text_model_name: RN50
+  text_pretrained: openai
+  xmodel_path: quantized/rn50/compiled/clip_rn50_smartcam.xmodel
+  attnpool_path: quantized/rn50/clip_rn50_attnpool.pt
+  embed_dim: 1024
+  image_size: 224
+  batch_size: 4
+  frames_per_window: 8
+  device_id: 0
+  clip_text_awq_path: exported_models/clip_rn50_text_awq_int4/
+  attnpool_backend: numpy
+  preprocess_backend: hls
+
+pipeline:
+  ingest_mode: auto
+  video_backend: gstreamer_vvas
+  gst_decoder: auto
+  gst_sample_mode: sparse
+  gst_pixel_format: auto
+  frame_size: 224
+  window_sec: 10.0
+  overlap_ratio: 0.30
+
+index:
+  embed_dim: 1024
+  backend: qdrant
+  qdrant_path: ./local_qdrant_db
+  qdrant_collection: nlvs_segments_kria_filip_p3_smartcam
+
+search:
+  retrieval_top_k: 25
+  top_k: 5
+  final_k: 5
+  score_threshold: 0.10
+  nms_iou_threshold: 0.30
+  stage2_reranker: filip
+  stage2_alpha: 0.6
+  filip_n_frames: 1
+  filip_normalize: true
+  template_strategy: mini
+  template_residuals_path: exported_models/clip_rn50_template_residuals.npz
+
+api:
+  host: 0.0.0.0
+  port: 8000

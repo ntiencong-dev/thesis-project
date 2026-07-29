@@ -263,9 +263,11 @@ class KriaEngine(InferenceEngine):
 
     def encode_frames(self, frames_bgr: List[np.ndarray]) -> np.ndarray:
         """
-        Run DPU inference on BGR frames using the compiled vision xmodel.
+        Run DPU inference on BGR or NV12 frames using the compiled vision xmodel.
         RN50 hybrid: DPU trunk → CPU AttentionPool2d → 1024d L2-normalised.
         BLIP-1: DPU patches → CPU vision_proj([CLS]) → 256d L2-normalised.
+
+        NV12 frames use packed shape (H*3//2, W) uint8 (P3 peak ingest).
         """
         results: List[np.ndarray] = []
         target_size = 384 if self._visual_mode == "blip1" else 224
@@ -947,16 +949,16 @@ class KriaEngine(InferenceEngine):
 
     def _preprocess_frames(self, frames_bgr: List[np.ndarray], size: int = 224) -> np.ndarray:
         """
-        Convert BGR frames to INT8 NHWC for DPU (CLIP mean/std → ×128).
+        Convert BGR or NV12 frames to INT8 NHWC for DPU (CLIP mean/std → ×128).
 
-        Backend: ``engine.preprocess_backend`` (cpu | vvas). See
-        ``src.preprocess_accel`` — P2 HLS/VVAS stub falls back to CPU safely.
+        Backend: ``engine.preprocess_backend`` (cpu | hls | vvas).
+        NV12 packed as (H*3//2, W) is accepted for P3 peak ingest.
         """
-        from ..preprocess_accel import preprocess_frames_bgr_to_int8
+        from ..preprocess_accel import preprocess_frames_to_int8
 
-        return preprocess_frames_bgr_to_int8(
+        return preprocess_frames_to_int8(
             frames_bgr,
             size=size,
-            backend=getattr(self, "_preprocess_backend", "cpu"),
+            backend=getattr(self, "_preprocess_backend", "hls"),
             vvas_lib=getattr(self, "_preprocess_vvas_lib", None),
         )

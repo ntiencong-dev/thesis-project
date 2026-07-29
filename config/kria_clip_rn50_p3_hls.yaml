@@ -1,0 +1,48 @@
+# KV260 — P3 preprocess-only profile (OpenCV decode + HLS batched INT8)
+#
+# Use on SmartCam when VCU sparse OMX is slower than OpenCV for short clips,
+# but you still want HLS preprocess + NV12-ready pipeline for thesis ablation.
+#
+# Compare in bench: PROFILES="baseline opencv_hls p3" run_e2e_p3_bench.sh
+
+backend: kria
+
+engine:
+  type: kria
+  visual_mode: rn50_hybrid
+  xmodel_path: quantized/rn50/compiled/clip_rn50_smartcam.xmodel
+  attnpool_path: quantized/rn50/clip_rn50_attnpool.pt
+  text_model_name: RN50
+  text_pretrained: openai
+  embed_dim: 1024
+  image_size: 224
+  batch_size: 4
+  frames_per_window: 5
+  device_id: 0
+  clip_text_awq_path: exported_models/clip_rn50_text_awq_int4/
+  attnpool_backend: numpy
+  preprocess_backend: hls
+
+pipeline:
+  video_backend: opencv
+  frame_size: 224
+  window_sec: 10.0
+  overlap_ratio: 0.30
+
+index:
+  embed_dim: 1024
+  backend: qdrant
+  qdrant_path: ./local_qdrant_db
+  qdrant_collection: nlvs_segments_kria_rn50_p3_hls
+
+search:
+  top_k: 5
+  score_threshold: 0.15
+  nms_iou_threshold: 0.30
+  stage2_reranker: none
+  template_strategy: mini
+  template_residuals_path: exported_models/clip_rn50_template_residuals.npz
+
+api:
+  host: 0.0.0.0
+  port: 8000

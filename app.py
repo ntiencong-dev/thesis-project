@@ -26,10 +26,16 @@ import streamlit as st
 import yaml
 
 from src.config_loader import normalize_config, resolve_stage2_reranker
-from src.searcher import NLVideoSearcher, SearchResult, _normalize_query
+from src.ingest_p3 import describe_ingest
 
 _DEFAULT_CONFIG = os.environ.get("CONFIG", "config/kria_filip_rn50.yaml")
 _ROOT = Path(__file__).resolve().parent
+
+
+def _get_searcher_types():
+    from src.searcher import NLVideoSearcher, SearchResult, _normalize_query
+
+    return NLVideoSearcher, SearchResult, _normalize_query
 
 
 def _fmt_wall(ts: float) -> str:
@@ -53,8 +59,9 @@ def _thumbnail(video_path: str, t_sec: float, w: int = 320, h: int = 180) -> Opt
 
 
 @st.cache_resource
-def _load_searcher(config_path: str) -> NLVideoSearcher:
+def _load_searcher(config_path: str):
     """One engine + Qdrant client per process (survives Streamlit reruns)."""
+    NLVideoSearcher, _, _ = _get_searcher_types()
     return NLVideoSearcher.from_config(config_path)
 
 
@@ -67,6 +74,8 @@ def _config_summary(path: str) -> dict:
     return {
         "path": path,
         "stage2": resolve_stage2_reranker(search),
+        "ingest": describe_ingest(cfg),
+        "video_backend": cfg.get("pipeline", {}).get("video_backend", "opencv"),
         "collection": idx.get("qdrant_collection", "?"),
         "embed_dim": idx.get("embed_dim", eng.get("embed_dim", "?")),
         "template": search.get("template_strategy", "full"),
@@ -77,7 +86,7 @@ def _config_summary(path: str) -> dict:
 
 
 st.set_page_config(
-    page_title="NLVS KV260 — FILIP Demo",
+    page_title="NLVS KV260",
     page_icon="📹",
     layout="wide",
 )
@@ -91,6 +100,7 @@ meta = _config_summary(config_path)
 st.sidebar.markdown(
     f"**Profile**  \n"
     f"- stage-2: `{meta['stage2']}`  \n"
+    f"- ingest: `{meta['ingest']}`  \n"
     f"- Qdrant: `{meta['collection']}`  \n"
     f"- embed: {meta['embed_dim']}d  \n"
     f"- templates: `{meta['template']}`  \n"
@@ -114,13 +124,18 @@ if st.sidebar.button("🔄 Reconnect Qdrant"):
 st.title("📹 NLVS — KV260 Search Demo")
 st.caption(
     f"Config: `{config_path}` · stage-2: **{meta['stage2']}** · "
-    f"collection: `{meta['collection']}`"
+    f"ingest: `{meta['ingest']}` · collection: `{meta['collection']}`"
 )
 
 tab_index, tab_search = st.tabs(["📁 Index", "🔍 Search"])
 
 with tab_index:
     st.subheader("Index video")
+    if meta.get("video_backend") in ("gstreamer_vcu", "gstreamer_vvas"):
+        st.info(
+            "VCU/GStreamer ingest — indexing ~1–2 min for a 2 min clip (OMX sparse). "
+            "Watch terminal logs for segment progress."
+        )
     col_a, col_b = st.columns(2)
     with col_a:
         video_path = st.text_input(
@@ -189,13 +204,15 @@ with tab_search:
     search_btn = st.button("🔍 Search", type="primary", disabled=n_vec == 0 or not query)
 
     if search_btn and query:
+        _, _, _normalize_query = _get_searcher_types()
         s = _load_searcher(config_path)
         cleaned = _normalize_query(query)
         if cleaned.lower() != query.strip().lower():
             st.caption(f'Normalised: "{query}" → "{cleaned}"')
         with st.spinner("Searching…"):
             t0 = time.perf_counter()
-            results: List[SearchResult] = s.search(
+            _, SearchResult, _ = _get_searcher_types()
+            results = s.search(
                 query,
                 top_k=int(top_k),
                 score_threshold=score_threshold,

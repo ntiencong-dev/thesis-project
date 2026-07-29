@@ -9,6 +9,9 @@
 #
 # Optional:
 #   DRY_RUN=1 bash kv260/rsync_to_board.sh
+#
+# SSH password: prompted once per run (ControlMaster multiplexing).
+# Zero prompts: ssh-copy-id petalinux@192.168.1.42
 
 set -euo pipefail
 
@@ -25,20 +28,50 @@ KV260_DIR="${KV260_DIR:-/home/petalinux/nlvs}"
 RSYNC_OPTS=(-avz --progress)
 [[ "${DRY_RUN:-0}" == "1" ]] && RSYNC_OPTS+=(-n --verbose)
 
+# --- SSH multiplexing: one password prompt for the whole script ----------------
+_SSH_CTL_DIR="${TMPDIR:-/tmp}/nlvs-rsync-$$"
+mkdir -p "${_SSH_CTL_DIR}"
+_SSH_CTL="${_SSH_CTL_DIR}/master"
+
+_SSH_OPTS=(
+  -o ConnectTimeout=10
+  -o ControlMaster=auto
+  -o "ControlPath=${_SSH_CTL}"
+  -o ControlPersist=120
+)
+
+_RSYNC_SSH="ssh ${_SSH_OPTS[*]}"
+
+_ssh_close() {
+  ssh "${_SSH_OPTS[@]}" -O exit "${KV260_HOST}" 2>/dev/null || true
+  rm -rf "${_SSH_CTL_DIR}"
+}
+trap _ssh_close EXIT INT TERM
+
+_remote() {
+  ssh "${_SSH_OPTS[@]}" "${KV260_HOST}" "$@"
+}
+
+_rsync() {
+  rsync "${RSYNC_OPTS[@]}" -e "${_RSYNC_SSH}" "$@"
+}
+
 echo "============================================================"
 echo "  Rsync NLVS artifacts → KV260"
 echo "  Host : ${KV260_HOST}"
 echo "  Dest : ${KV260_DIR}"
 echo "  From : ${REPO_ROOT}"
+echo "  SSH  : single password prompt (ControlMaster)"
 echo "============================================================"
 
-ssh -o ConnectTimeout=5 "${KV260_HOST}" "mkdir -p ${KV260_DIR}/{quantized,exported_models,model_cache,results,config,scripts,kv260,src,api,logs}"
+# First connection — password asked here only
+_remote "mkdir -p ${KV260_DIR}/{quantized,exported_models,model_cache,results,config,scripts,kv260,src,api,logs,.streamlit}"
 
 # --- Quantized xmodels + CPU weights ----------------------------------------
 for sub in rn50 blip1; do
   if [[ -d "${REPO_ROOT}/quantized/${sub}" ]]; then
     echo "[rsync] quantized/${sub}/"
-    rsync "${RSYNC_OPTS[@]}" \
+    _rsync \
       "${REPO_ROOT}/quantized/${sub}/" \
       "${KV260_HOST}:${KV260_DIR}/quantized/${sub}/"
   else
@@ -49,7 +82,7 @@ done
 # --- CLIP RN50 text weights (FP32 until AWQ exported) ------------------------
 if [[ -f "${REPO_ROOT}/model_cache/RN50.pt" ]]; then
   echo "[rsync] model_cache/RN50.pt"
-  rsync "${RSYNC_OPTS[@]}" \
+  _rsync \
     "${REPO_ROOT}/model_cache/RN50.pt" \
     "${KV260_HOST}:${KV260_DIR}/model_cache/"
 else
@@ -59,7 +92,7 @@ fi
 # --- AWQ / projection / reference embeddings --------------------------------
 if [[ -d "${REPO_ROOT}/exported_models" ]]; then
   echo "[rsync] exported_models/"
-  rsync "${RSYNC_OPTS[@]}" \
+  _rsync \
     "${REPO_ROOT}/exported_models/" \
     "${KV260_HOST}:${KV260_DIR}/exported_models/"
 fi
@@ -67,22 +100,29 @@ fi
 # --- Scripts (benchmark Route A, memory profile, index) ---------------------
 if [[ -d "${REPO_ROOT}/scripts" ]]; then
   echo "[rsync] scripts/"
-  rsync "${RSYNC_OPTS[@]}" \
+  _rsync \
     --exclude '__pycache__' --exclude '*.pyc' \
     "${REPO_ROOT}/scripts/" \
     "${KV260_HOST}:${KV260_DIR}/scripts/"
 fi
 
-for f in index_video.py requirements.txt; do
+for f in index_video.py app.py streamlit_smoke.py requirements.txt; do
   if [[ -f "${REPO_ROOT}/${f}" ]]; then
     echo "[rsync] ${f}"
-    rsync "${RSYNC_OPTS[@]}" "${REPO_ROOT}/${f}" "${KV260_HOST}:${KV260_DIR}/"
+    _rsync "${REPO_ROOT}/${f}" "${KV260_HOST}:${KV260_DIR}/"
   fi
 done
 
+if [[ -f "${REPO_ROOT}/.streamlit/config.toml" ]]; then
+  echo "[rsync] .streamlit/config.toml"
+  _rsync \
+    "${REPO_ROOT}/.streamlit/config.toml" \
+    "${KV260_HOST}:${KV260_DIR}/.streamlit/"
+fi
+
 # --- KV260 kit (board scripts + benchmark) ------------------------------------
 echo "[rsync] kv260/"
-rsync "${RSYNC_OPTS[@]}" \
+_rsync \
   --exclude '__pycache__' \
   --exclude '*.pyc' \
   "${SCRIPT_DIR}/" \
@@ -91,7 +131,8 @@ rsync "${RSYNC_OPTS[@]}" \
 # --- Config (Route A safe + all kria_*.yaml) ---------------------------------
 if [[ -d "${REPO_ROOT}/config" ]]; then
   echo "[rsync] config/kria_*.yaml"
-  rsync "${RSYNC_OPTS[@]}" \
+  # shellcheck disable=SC2086
+  _rsync \
     "${REPO_ROOT}/config/kria_"*.yaml \
     "${KV260_HOST}:${KV260_DIR}/config/"
 fi
@@ -99,7 +140,7 @@ fi
 for f in kria_blip1.yaml kria_clip_rn50.yaml kria_clip_blip1.yaml; do
   if [[ -f "${SCRIPT_DIR}/config/${f}" ]]; then
     echo "[rsync] kv260/config/${f}"
-    rsync "${RSYNC_OPTS[@]}" \
+    _rsync \
       "${SCRIPT_DIR}/config/${f}" \
       "${KV260_HOST}:${KV260_DIR}/config/${f}"
   fi
@@ -109,7 +150,7 @@ done
 for d in src api; do
   if [[ -d "${REPO_ROOT}/${d}" ]]; then
     echo "[rsync] ${d}/"
-    rsync "${RSYNC_OPTS[@]}" \
+    _rsync \
       --exclude '__pycache__' --exclude '*.pyc' \
       "${REPO_ROOT}/${d}/" \
       "${KV260_HOST}:${KV260_DIR}/${d}/"
@@ -126,14 +167,17 @@ if [[ -f "${ARCH_SRC}" ]] && grep -q '"kernels"' "${ARCH_SRC}"; then
   ARCH_SRC="${SCRIPT_DIR}/arch.json"
 fi
 echo "[rsync] arch → kv260/arch.json  (from $(basename "${ARCH_SRC}"))"
-rsync "${RSYNC_OPTS[@]}" \
+_rsync \
   "${ARCH_SRC}" \
   "${KV260_HOST}:${KV260_DIR}/kv260/arch.json"
 
 # --- board.env (reference on target) ------------------------------------------
-rsync "${RSYNC_OPTS[@]}" \
-  "${SCRIPT_DIR}/board.env" \
-  "${KV260_HOST}:${KV260_DIR}/kv260/board.env" 2>/dev/null || true
+if [[ -f "${SCRIPT_DIR}/board.env" ]]; then
+  echo "[rsync] kv260/board.env"
+  _rsync \
+    "${SCRIPT_DIR}/board.env" \
+    "${KV260_HOST}:${KV260_DIR}/kv260/board.env"
+fi
 
 echo ""
 echo "Done. On board:"
@@ -141,3 +185,4 @@ echo "  ssh ${KV260_HOST}"
 echo "  cd ${KV260_DIR} && source kv260/board/setup_env.sh"
 echo "  python3 kv260/board/smoke_test_dpu.py"
 echo "  bash kv260/board/run_benchmark.sh route_a"
+echo "  bash kv260/board/run_streamlit.sh filip   # UI on board → http://<board-ip>:8501"

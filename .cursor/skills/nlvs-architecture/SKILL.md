@@ -84,9 +84,9 @@ VCU (H.264/H.265 hard decode) and Vitis HLS preprocess IPs sit **beside** DPU �
 | **VCU** | Index decode, RTSP, stage-2 frame seek I/O | Stage-1 text search, Qdrant |
 | **HLS preprocess** | NV12→BGR, resize, INT8 pack on PL | AttnPool, BERT AWQ, templates |
 
-Repo: `gstreamer_vcu` in `src/gst_pipeline.py`; P2 `src/preprocess_accel.py`.
-Execute: skill **`nlvs-vcu-hls`** (`probe_vcu_hls.sh`, `kria_clip_rn50_vcu.yaml`).
+Repo: `gstreamer_vcu` / `gstreamer_vvas` + **sparse** sample mode in `src/gst_pipeline.py`; P2/P3 `src/preprocess_accel.py` (BGR + NV12).
+Execute: skill **`nlvs-vcu-hls`** (`probe_vcu_hls.sh`, `run_e2e_p3_bench.sh`, `kria_clip_rn50_p3.yaml`).
 
-**Platform warning:** SmartCam/VVAS overlays may replace `kv260-benchmark-b4096` firmware — co-design DPU+VCU before enabling on Route A.
+**Platform warning:** SmartCam/VVAS overlays may replace `kv260-benchmark-b4096` firmware — P3 peak path keeps B4096 and does **not** load SmartCam.
 
 Full research: [vcu-hls.md](vcu-hls.md)

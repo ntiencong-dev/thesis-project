@@ -93,5 +93,15 @@ CLS cosine < 0.90 → model may run on DPU but ITM scores unreliable. Document a
 
 - Quantize **trunk only**; AttentionPool stays CPU (`clip_rn50_attnpool.pt`)
 - Copy AdaQuant xmodel to `thesis-project/quantized/rn50/compiled/clip_rn50.xmodel`
+- Calib uses `--no_hw_target` → INT graph is **hw-agnostic** until `vai_c_xir`
+
+### Dual DPU targets (B4096 vs SmartCam)
+
+| Overlay | Board fingerprint | xmodel | Compile arch |
+|---------|-------------------|--------|--------------|
+| `kv260-benchmark-b4096` | `0x101000056010407` | `clip_rn50.xmodel` | `{"target":"DPUCZDX8G_ISA1_B4096"}` |
+| `kv260-smartcam` | `0x101000016010406` | `clip_rn50_smartcam.xmodel` | `{"fingerprint":"0x101000016010406"}` from `xdputil query` |
+
+**Trap:** `{"target":"DPUCZDX8G_ISA1_B3136"}` embeds `0x101000056010406` — wrong for this SmartCam. Use **fingerprint-only** arch (see `kv260/host/compile_rn50_smartcam.sh`). No re-PTQ.
 
 See [pitfalls.md](pitfalls.md) for error catalog.

@@ -308,20 +308,8 @@ class ContinuousIndexer:
         seg_path  = job.segment_path
         wall_ts   = job.capture_timestamp
 
-        pipeline_cfg = self._config.get("pipeline", {})
-        window_sec   = pipeline_cfg.get("window_sec",   10.0)
-        overlap_ratio= pipeline_cfg.get("overlap_ratio",  0.30)
-        frames_pw    = (self._config.get("engine") or {}).get("frames_per_window", 5)
-        stride_sec   = window_sec * (1.0 - overlap_ratio)
-
         from .gst_pipeline import VideoPipeline
-        pipe = VideoPipeline(
-            video_path=seg_path,
-            window_sec=window_sec,
-            stride_sec=stride_sec,
-            frames_per_window=frames_pw,
-            backend=pipeline_cfg.get("video_backend", "opencv"),
-        )
+        pipe = VideoPipeline.create(seg_path, self._config)
 
         count = 0
         for t0, t1, frames in pipe.iter_segments():

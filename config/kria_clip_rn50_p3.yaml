@@ -1,0 +1,60 @@
+# KV260 — Stage-1 RN50 P3 peak ingest (Route A–safe)
+#
+# Peak path on existing kv260-benchmark-b4096 firmware (no SmartCam overlay):
+#   video → VVAS/OMX VCU (sparse seek) → NV12/BGR map → batched CLIP INT8 → DPU VART
+#
+# Models unchanged (same xmodel / attnpool / AWQ).
+#
+# Board:
+#   bash kv260/board/probe_vcu_hls.sh
+#   bash kv260/board/run_e2e_p3_bench.sh /path/to/video.mp4
+#   CONFIG=config/kria_clip_rn50_p3.yaml python3 index_video.py --video ...
+#
+# ingest_mode: auto → VCU if hw_ready else opencv_hls (nlvs-vcu-hls)
+
+backend: kria
+
+engine:
+  type: kria
+  visual_mode: rn50_hybrid
+  xmodel_path: quantized/rn50/compiled/clip_rn50.xmodel
+  attnpool_path: quantized/rn50/clip_rn50_attnpool.pt
+  text_model_name: RN50
+  text_pretrained: openai
+  embed_dim: 1024
+  image_size: 224
+  batch_size: 4
+  frames_per_window: 5
+  device_id: 0
+  clip_text_awq_path: exported_models/clip_rn50_text_awq_int4/
+  attnpool_backend: numpy
+  # P3: batched CLIP preprocess (hls). Alias vvas → same math + SoftCam discovery.
+  preprocess_backend: hls
+
+pipeline:
+  ingest_mode: auto
+  video_backend: gstreamer_vvas
+  gst_decoder: auto
+  gst_sample_mode: sparse
+  gst_pixel_format: auto
+  frame_size: 224
+  window_sec: 10.0
+  overlap_ratio: 0.30
+
+index:
+  embed_dim: 1024
+  backend: qdrant
+  qdrant_path: ./local_qdrant_db
+  qdrant_collection: nlvs_segments_kria_rn50_p3
+
+search:
+  top_k: 5
+  score_threshold: 0.15
+  nms_iou_threshold: 0.30
+  stage2_reranker: none
+  template_strategy: mini
+  template_residuals_path: exported_models/clip_rn50_template_residuals.npz
+
+api:
+  host: 0.0.0.0
+  port: 8000

@@ -21,7 +21,8 @@ Khi làm việc trong `thesis-project` hoặc task liên quan KV260/NLVS/quantiz
    - **FILIP vs ITM benchmark** → `nlvs-filip-benchmark`
    - **FILIP stage-2 deploy** → `nlvs-filip-benchmark` + `nlvs-stage2-rerank`
    - **BLIP-1 ITM research trên KV260** → `nlvs-blip-itm`
-   - **VCU decode (P1) / HLS preprocess (P2)** → `nlvs-vcu-hls`
+   - **VCU decode (P1) / HLS preprocess (P2) / P3 peak ingest** → `nlvs-vcu-hls`
+   - **Allegro VCU runtime / OMX dma fail / OpenCV fallback** → `nlvs-vcu-allegro`
    - **Hoàn thiện Route A** → `nlvs-route-a`
    - **E2E workflow (research → production)** → `nlvs-e2e-workflow`
    - **Bottleneck / profiling** → `nlvs-profiling`
