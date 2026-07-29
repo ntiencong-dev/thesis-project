@@ -60,9 +60,18 @@ def _thumbnail(video_path: str, t_sec: float, w: int = 320, h: int = 180) -> Opt
 
 @st.cache_resource
 def _load_searcher(config_path: str):
-    """One engine + Qdrant client per process (survives Streamlit reruns)."""
+    """
+    One NLVideoSearcher per config: shared index + search engine (KriaEngine + Qdrant + reranker).
+    Warmup runs once here so Streamlit startup loads both paths before any tab action.
+    """
     NLVideoSearcher, _, _ = _get_searcher_types()
-    return NLVideoSearcher.from_config(config_path)
+    t0 = time.perf_counter()
+    s = NLVideoSearcher.from_config(config_path)
+    init_ms = (time.perf_counter() - t0) * 1000
+    warm = s.warmup()
+    warm["_init_ms"] = round(init_ms, 1)
+    s._warmup_stats = warm  # noqa: SLF001 — UI readout only
+    return s
 
 
 def _config_summary(path: str) -> dict:
@@ -121,6 +130,29 @@ if st.sidebar.button("🔄 Reconnect Qdrant"):
     _load_searcher.clear()
     st.rerun()
 
+# Eager bootstrap: load shared index+search engine at startup (not on first button click).
+with st.spinner("Loading NLVS engine (DPU + text + reranker)…"):
+    try:
+        searcher = _load_searcher(config_path)
+        _warm = getattr(searcher, "_warmup_stats", {})
+        _rer = type(searcher._reranker).__name__ if searcher._reranker else "None"
+        _n_vec = 0
+        if searcher._qdrant_client:
+            _n_vec = (
+                searcher._qdrant_client.get_collection(searcher._qdrant_collection).points_count
+                or 0
+            )
+        st.sidebar.success(
+            f"Engine ready · reranker `{_rer}` · `{_n_vec}` vectors\n\n"
+            f"init {_warm.get('_init_ms', '?')} ms · "
+            f"index warm {_warm.get('index_warmup_ms', '?')} ms · "
+            f"search warm {_warm.get('search_warmup_ms', '?')} ms"
+        )
+    except Exception as exc:
+        st.sidebar.error(f"Engine load failed: {exc}")
+        st.error(f"Cannot start NLVS: {exc}")
+        st.stop()
+
 st.title("📹 NLVS — KV260 Search Demo")
 st.caption(
     f"Config: `{config_path}` · stage-2: **{meta['stage2']}** · "
@@ -154,8 +186,7 @@ with tab_index:
         else:
             with st.spinner("Indexing…"):
                 t0 = time.perf_counter()
-                s = _load_searcher(config_path)
-                n = s.index_video(video_path)
+                n = searcher.index_video(video_path)
                 elapsed = time.perf_counter() - t0
             st.success(f"Indexed **{n}** segments in {elapsed:.1f}s from `{video_path}`")
 
@@ -166,27 +197,24 @@ with tab_index:
             tmp_path = tmp.name
         with st.spinner(f"Indexing {uploaded.name}…"):
             t0 = time.perf_counter()
-            s = _load_searcher(config_path)
-            n = s.index_video(tmp_path)
+            n = searcher.index_video(tmp_path)
             elapsed = time.perf_counter() - t0
         os.unlink(tmp_path)
         st.success(f"Indexed **{n}** segments in {elapsed:.1f}s")
 
     try:
-        s = _load_searcher(config_path)
-        if s._qdrant_client:
-            cnt = s._qdrant_client.get_collection(s._qdrant_collection).points_count
-            reranker = type(s._reranker).__name__ if s._reranker else "None"
-            st.info(f"**{cnt}** vectors in `{s._qdrant_collection}` · reranker: `{reranker}`")
+        if searcher._qdrant_client:
+            cnt = searcher._qdrant_client.get_collection(searcher._qdrant_collection).points_count
+            reranker = type(searcher._reranker).__name__ if searcher._reranker else "None"
+            st.info(f"**{cnt}** vectors in `{searcher._qdrant_collection}` · reranker: `{reranker}`")
     except Exception as exc:
         st.warning(f"Qdrant: {exc}")
 
 with tab_search:
     try:
-        s = _load_searcher(config_path)
         n_vec = 0
-        if s._qdrant_client:
-            n_vec = s._qdrant_client.get_collection(s._qdrant_collection).points_count or 0
+        if searcher._qdrant_client:
+            n_vec = searcher._qdrant_client.get_collection(searcher._qdrant_collection).points_count or 0
     except Exception as exc:
         st.error(str(exc))
         st.stop()
@@ -194,7 +222,7 @@ with tab_search:
     if n_vec == 0:
         st.warning("Index empty — index a video in the **Index** tab first.")
     else:
-        st.success(f"**{n_vec}** vectors ready · reranker: `{type(s._reranker).__name__ if s._reranker else 'None'}`")
+        st.success(f"**{n_vec}** vectors ready · reranker: `{type(searcher._reranker).__name__ if searcher._reranker else 'None'}`")
 
     query = st.text_input(
         "Query",
@@ -205,14 +233,12 @@ with tab_search:
 
     if search_btn and query:
         _, _, _normalize_query = _get_searcher_types()
-        s = _load_searcher(config_path)
         cleaned = _normalize_query(query)
         if cleaned.lower() != query.strip().lower():
             st.caption(f'Normalised: "{query}" → "{cleaned}"')
         with st.spinner("Searching…"):
             t0 = time.perf_counter()
-            _, SearchResult, _ = _get_searcher_types()
-            results = s.search(
+            results = searcher.search(
                 query,
                 top_k=int(top_k),
                 score_threshold=score_threshold,
@@ -230,7 +256,7 @@ with tab_search:
         if not results:
             st.info("No results above threshold.")
         else:
-            st.write(f"**{len(results)}** results — **{elapsed*1000:.0f} ms** (warm searcher)")
+            st.write(f"**{len(results)}** results — **{elapsed*1000:.0f} ms** (warm)")
             for res in results:
                 c1, c2 = st.columns([1, 3])
                 mid = (res.start_time + res.end_time) / 2.0

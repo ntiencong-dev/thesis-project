@@ -381,6 +381,40 @@ class NLVideoSearcher:
                         "adaptive_threshold":True,"translate_vi":True},
         })
 
+    def warmup(self) -> dict:
+        """
+        Eager-load lazy subsystems for index (DPU visual) and search (text AWQ).
+
+        Call once at Streamlit/API startup so first user query is not cold.
+        """
+        import time
+
+        stats: dict = {}
+        black = np.zeros((224, 224, 3), dtype=np.uint8)
+        n_frames = min(max(1, self._frames_per_window), 3)
+
+        t0 = time.perf_counter()
+        try:
+            self._engine.encode_segment_frames([black] * n_frames)
+            stats["index_warmup_ms"] = round((time.perf_counter() - t0) * 1000, 1)
+        except Exception as exc:
+            stats["index_warmup_error"] = str(exc)
+            logger.warning("[NLVideoSearcher] index warmup failed: %s", exc)
+
+        t0 = time.perf_counter()
+        try:
+            self._engine.encode_text("warmup query")
+            stats["search_warmup_ms"] = round((time.perf_counter() - t0) * 1000, 1)
+        except Exception as exc:
+            stats["search_warmup_error"] = str(exc)
+            logger.warning("[NLVideoSearcher] search warmup failed: %s", exc)
+
+        if self._reranker is not None:
+            stats["reranker"] = type(self._reranker).__name__
+
+        logger.info("[NLVideoSearcher] warmup complete: %s", stats)
+        return stats
+
     def index_video(self, video_path: str, use_scene_detection: bool = False) -> int:
         from .ingest_p3 import describe_ingest
 
